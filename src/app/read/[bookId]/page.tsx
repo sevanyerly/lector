@@ -513,7 +513,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         // (dict's joined senses) alone — that's what save handlers persist.
         // When the dict has no entry: the AI gloss IS the most authoritative
         // translation we have, so overwrite canonical too.
-        if (prev.dictEntry) {
+        if (prev.dictEntry || prev.aiStructured) {
           return {
             ...prev,
             aiContextTranslation: result.translation,
@@ -525,6 +525,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           ...prev,
           translation: result.translation,
           partOfSpeech: result.partOfSpeech || prev.partOfSpeech,
+          aiContextTranslation: result.translation,
+          aiContextPartOfSpeech: result.partOfSpeech || null,
           aiStructured: structured ?? prev.aiStructured,
           isContextLoading: false,
           isDictionaryResult: false,
