@@ -11,6 +11,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/lector
+  BRIDGE_IMAGE: ghcr.io/${{ github.repository_owner }}/lector-anki-bridge
 
 jobs:
   build:
@@ -71,3 +72,58 @@ jobs:
             -t "${IMAGE}:sha-${GITHUB_SHA}" \
             "${IMAGE}:sha-${GITHUB_SHA}-amd64" \
             "${IMAGE}:sha-${GITHUB_SHA}-arm64"
+
+  build-bridge:
+    if: github.repository != 'heuwels/lector'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            platform: linux/amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push ${{ matrix.arch }} bridge image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: anki-bridge/Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: true
+          tags: ${{ env.BRIDGE_IMAGE }}:sha-${{ github.sha }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=bridge-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=bridge-${{ matrix.arch }}
+
+  merge-bridge:
+    if: github.repository != 'heuwels/lector'
+    needs: [build-bridge]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create multi-arch bridge manifest
+        run: |
+          docker buildx imagetools create \
+            -t "${BRIDGE_IMAGE}:custom" \
+            -t "${BRIDGE_IMAGE}:sha-${GITHUB_SHA}" \
+            "${BRIDGE_IMAGE}:sha-${GITHUB_SHA}-amd64" \
+            "${BRIDGE_IMAGE}:sha-${GITHUB_SHA}-arm64"
