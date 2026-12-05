@@ -3,12 +3,15 @@
 import {
   Fragment,
   cloneElement,
+  createContext,
   isValidElement,
   memo,
+  useContext,
+  useMemo,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import { ExternalLink } from 'lucide-react';
 import type { LanguageConfig, WordSegmentation } from '@/lib/languages';
@@ -202,6 +205,138 @@ const ReaderBlock = memo(function ReaderBlock({
   );
 }, readerBlockPropsEqual);
 
+type SharedBlockProps = Omit<ReaderBlockProps, 'as' | 'children' | 'blockId'>;
+
+const ReaderBlockContext = createContext<SharedBlockProps | null>(null);
+const REMARK_PLUGINS = [remarkBreaks];
+
+function ReaderParagraph({
+  node,
+  children,
+}: {
+  node?: { position?: { start?: { offset?: number } } };
+  children?: ReactNode;
+}) {
+  const blockProps = useContext(ReaderBlockContext);
+  if (!blockProps) return <p className="my-5">{children}</p>;
+  return (
+    <ReaderBlock as="p" blockId={node?.position?.start?.offset ?? 0} {...blockProps}>
+      {children}
+    </ReaderBlock>
+  );
+}
+
+function ReaderListItem({
+  node,
+  children,
+}: {
+  node?: { position?: { start?: { offset?: number } } };
+  children?: ReactNode;
+}) {
+  const blockProps = useContext(ReaderBlockContext);
+  if (!blockProps) return <li>{children}</li>;
+  return (
+    <ReaderBlock as="li" blockId={node?.position?.start?.offset ?? 0} {...blockProps}>
+      {children}
+    </ReaderBlock>
+  );
+}
+
+function ReaderHeading1({ children }: { children?: ReactNode }) {
+  return <h1 className="mt-8 mb-4 font-sans text-3xl font-extrabold first:mt-0">{children}</h1>;
+}
+
+function ReaderHeading2({ children }: { children?: ReactNode }) {
+  return <h2 className="mt-8 mb-3 font-sans text-2xl font-bold first:mt-0">{children}</h2>;
+}
+
+function ReaderHeading3({ children }: { children?: ReactNode }) {
+  return <h3 className="mt-6 mb-2 font-sans text-xl font-bold first:mt-0">{children}</h3>;
+}
+
+function ReaderUnorderedList({ children }: { children?: ReactNode }) {
+  return <ul className="my-5 list-disc space-y-2 pl-6">{children}</ul>;
+}
+
+function ReaderOrderedList({ children }: { children?: ReactNode }) {
+  return <ol className="my-5 list-decimal space-y-2 pl-6">{children}</ol>;
+}
+
+function ReaderBlockquote({ children }: { children?: ReactNode }) {
+  return (
+    <blockquote className="my-6 border-l-4 border-border pl-4 text-foreground/75 italic">
+      {children}
+    </blockquote>
+  );
+}
+
+function ReaderStrong({ children }: { children?: ReactNode }) {
+  return <strong className="font-bold">{children}</strong>;
+}
+
+function ReaderEm({ children }: { children?: ReactNode }) {
+  return <em className="italic">{children}</em>;
+}
+
+function ReaderLink({ href, children }: { href?: string; children?: ReactNode }) {
+  return (
+    <span className="underline decoration-primary/50 underline-offset-2">
+      {children}
+      {href && (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          data-leaf=""
+          aria-label="Open external link"
+          title={href}
+          onClick={(event) => event.stopPropagation()}
+          className="ml-0.5 inline-flex align-baseline text-primary/70 transition-colors hover:text-primary"
+        >
+          <ExternalLink className="h-[0.75em] w-[0.75em]" aria-hidden="true" />
+        </a>
+      )}
+    </span>
+  );
+}
+
+function ReaderImage({ src, alt }: { src?: string | Blob; alt?: string }) {
+  if (typeof src !== 'string' || !src) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt ?? ''}
+      loading="lazy"
+      data-leaf=""
+      className="my-4 h-auto max-h-[32rem] max-w-full rounded-lg"
+    />
+  );
+}
+
+function ReaderRule() {
+  return <hr className="my-8 border-border" />;
+}
+
+// Keep every ReactMarkdown component identity stable across renders: inline
+// arrow functions inside `components={{ ... }}` cause React to unmount and
+// remount every paragraph and image on every word click, resetting scrollTop.
+const MARKDOWN_COMPONENTS: Components = {
+  h1: ReaderHeading1,
+  h2: ReaderHeading2,
+  h3: ReaderHeading3,
+  p: ReaderParagraph,
+  ul: ReaderUnorderedList,
+  ol: ReaderOrderedList,
+  li: ReaderListItem,
+  blockquote: ReaderBlockquote,
+  strong: ReaderStrong,
+  em: ReaderEm,
+  a: ReaderLink,
+  img: ReaderImage,
+  hr: ReaderRule,
+};
+
 function ReaderArticle({
   content,
   pack,
@@ -216,19 +351,34 @@ function ReaderArticle({
   onActivateWord,
   onClearPhrase,
 }: ReaderArticleProps) {
-  const blockProps = {
-    contentVersion: content,
-    pack,
-    segmentation,
-    knownWordsMap,
-    readings,
-    annotationMode,
-    highlightedPhrase,
-    activeWord,
-    onWordClick,
-    onActivateWord,
-    onClearPhrase,
-  };
+  const blockProps = useMemo<SharedBlockProps>(
+    () => ({
+      contentVersion: content,
+      pack,
+      segmentation,
+      knownWordsMap,
+      readings,
+      annotationMode,
+      highlightedPhrase,
+      activeWord,
+      onWordClick,
+      onActivateWord,
+      onClearPhrase,
+    }),
+    [
+      content,
+      pack,
+      segmentation,
+      knownWordsMap,
+      readings,
+      annotationMode,
+      highlightedPhrase,
+      activeWord,
+      onWordClick,
+      onActivateWord,
+      onClearPhrase,
+    ],
+  );
 
   const wrapClass = readerWrapClass(pack);
 
@@ -252,72 +402,11 @@ function ReaderArticle({
         ...proseStyleVars(prose, pack),
       }}
     >
-      <ReactMarkdown
-        remarkPlugins={[remarkBreaks]}
-        components={{
-          h1: ({ children }) => (
-            <h1 className="mt-8 mb-4 font-sans text-3xl font-extrabold first:mt-0">{children}</h1>
-          ),
-          h2: ({ children }) => (
-            <h2 className="mt-8 mb-3 font-sans text-2xl font-bold first:mt-0">{children}</h2>
-          ),
-          h3: ({ children }) => (
-            <h3 className="mt-6 mb-2 font-sans text-xl font-bold first:mt-0">{children}</h3>
-          ),
-          p: ({ node, children }) => (
-            <ReaderBlock as="p" blockId={node?.position?.start?.offset ?? 0} {...blockProps}>
-              {children}
-            </ReaderBlock>
-          ),
-          ul: ({ children }) => <ul className="my-5 list-disc space-y-2 pl-6">{children}</ul>,
-          ol: ({ children }) => <ol className="my-5 list-decimal space-y-2 pl-6">{children}</ol>,
-          li: ({ node, children }) => (
-            <ReaderBlock as="li" blockId={node?.position?.start?.offset ?? 0} {...blockProps}>
-              {children}
-            </ReaderBlock>
-          ),
-          blockquote: ({ children }) => (
-            <blockquote className="my-6 border-l-4 border-border pl-4 text-foreground/75 italic">
-              {children}
-            </blockquote>
-          ),
-          strong: ({ children }) => <strong className="font-bold">{children}</strong>,
-          em: ({ children }) => <em className="italic">{children}</em>,
-          a: ({ href, children }) => (
-            <span className="underline decoration-primary/50 underline-offset-2">
-              {children}
-              {href && (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-leaf=""
-                  aria-label="Open external link"
-                  title={href}
-                  onClick={(event) => event.stopPropagation()}
-                  className="ml-0.5 inline-flex align-baseline text-primary/70 transition-colors hover:text-primary"
-                >
-                  <ExternalLink className="h-[0.75em] w-[0.75em]" aria-hidden="true" />
-                </a>
-              )}
-            </span>
-          ),
-          img: ({ src, alt }) =>
-            typeof src === 'string' && src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={src}
-                alt={alt ?? ''}
-                loading="lazy"
-                data-leaf=""
-                className="my-4 h-auto max-h-[32rem] max-w-full rounded-lg"
-              />
-            ) : null,
-          hr: () => <hr className="my-8 border-border" />,
-        }}
-      >
-        {content}
-      </ReactMarkdown>
+      <ReaderBlockContext.Provider value={blockProps}>
+        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+          {content}
+        </ReactMarkdown>
+      </ReaderBlockContext.Provider>
     </article>
   );
 }
