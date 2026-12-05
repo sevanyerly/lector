@@ -8,6 +8,7 @@ import { SETTINGS_KEYS } from '../../constants';
 
 export default function TTSSettings() {
   const [ttsSpeed, setTTSSpeed] = useState(1);
+  const [autoSpeak, setAutoSpeak] = useState(true);
   const activeLang = useActiveLanguage();
   const [currentTTSMode, setCurrentTTSMode] = useState<TTSMode>('browser');
   const [googleTTSAvailable, setGoogleTTSAvailable] = useState<boolean | null>(null);
@@ -24,6 +25,7 @@ export default function TTSSettings() {
     const init = async () => {
       setCurrentTTSMode(getTTSMode());
       setTTSSpeed(parseFloat(localStorage.getItem(SETTINGS_KEYS.TTS_SPEED) || '1.0'));
+      setAutoSpeak(localStorage.getItem(SETTINGS_KEYS.TTS_AUTO_SPEAK) !== 'false');
 
       // eSpeak-only languages skip the managed-voice probe entirely: the
       // Google mode/upsell UI is hidden, and probing /api/tts would just
@@ -64,6 +66,12 @@ export default function TTSSettings() {
 
     setTTSSpeed(newVal);
     localStorage.setItem(SETTINGS_KEYS.TTS_SPEED, `${newVal}`);
+  };
+
+  const handleAutoSpeakChanged = (e: ChangeEvent<HTMLInputElement>) => {
+    const enabled = e.target.checked;
+    setAutoSpeak(enabled);
+    localStorage.setItem(SETTINGS_KEYS.TTS_AUTO_SPEAK, enabled ? 'true' : 'false');
   };
 
   const testSpeaking = useCallback(() => {
@@ -156,6 +164,27 @@ export default function TTSSettings() {
 
       <div>
         <Button onClick={testSpeaking}>Test Voice</Button>
+      </div>
+
+      <div>
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <span>
+            <span className="block text-sm font-medium text-foreground">
+              Auto-speak on selection
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              Automatically read words and phrases aloud when clicked. You can still use the speaker
+              button anytime.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={autoSpeak}
+            onChange={handleAutoSpeakChanged}
+            data-testid="tts-auto-speak-toggle"
+            className="h-4 w-4 accent-primary"
+          />
+        </label>
       </div>
 
       <div>

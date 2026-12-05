@@ -245,6 +245,15 @@ async function speakWithServer(text: string, rate: number): Promise<boolean> {
     // Create audio element and play
     const audioData = `data:${data.contentType};base64,${data.audioContent}`;
     audioElement = new Audio(audioData);
+    activeSpokenText = text;
+    audioElement.onended = () => {
+      activeSpokenText = null;
+      audioElement = null;
+    };
+    audioElement.onerror = () => {
+      activeSpokenText = null;
+      audioElement = null;
+    };
     audioElement.play();
 
     return true;
@@ -292,6 +301,13 @@ function speakWithBrowser(text: string, rate: number): void {
   utterance.volume = 1.0;
 
   // Speak
+  activeSpokenText = text;
+  utterance.onend = () => {
+    if (activeSpokenText === text) activeSpokenText = null;
+  };
+  utterance.onerror = () => {
+    if (activeSpokenText === text) activeSpokenText = null;
+  };
   window.speechSynthesis.speak(utterance);
 }
 
@@ -340,10 +356,29 @@ export async function speak(text: string, rate: number = DEFAULT_RATE): Promise<
   speakWithBrowser(text, rate);
 }
 
+let activeSpokenText: string | null = null;
+
+export function isSpeaking(): boolean {
+  const audioPlaying = audioElement !== null && !audioElement.paused && !audioElement.ended;
+  const browserPlaying =
+    isTTSAvailable() && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+  return audioPlaying || browserPlaying;
+}
+
+export async function toggleSpeak(text: string, rate: number = DEFAULT_RATE): Promise<void> {
+  if (isSpeaking() && (activeSpokenText === null || activeSpokenText === text)) {
+    stopSpeaking();
+    return;
+  }
+  await speak(text, rate);
+}
+
 /**
  * Stop any current speech (both Google and browser)
  */
 export function stopSpeaking(): void {
+  activeSpokenText = null;
+
   // Stop browser TTS
   if (isTTSAvailable()) {
     window.speechSynthesis.cancel();

@@ -18,6 +18,42 @@ import { SETTINGS_KEYS } from '../../constants';
  *     the same browser constraints bite there.
  */
 
+function ReaderCardContextOption() {
+  const [includeSentence, setIncludeSentence] = useState(() =>
+    typeof window === 'undefined'
+      ? true
+      : localStorage.getItem(SETTINGS_KEYS.ANKI_INCLUDE_SENTENCE) !== 'false',
+  );
+
+  const handleChange = (checked: boolean) => {
+    setIncludeSentence(checked);
+    localStorage.setItem(SETTINGS_KEYS.ANKI_INCLUDE_SENTENCE, checked ? 'true' : 'false');
+  };
+
+  return (
+    <div className="border-t border-border pt-4">
+      <label className="flex cursor-pointer items-center justify-between gap-4">
+        <span>
+          <span className="block text-sm font-medium text-foreground">
+            Include context sentence on reader cards (Basic)
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            When enabled, clicking Add to Anki on a word sends a Basic card with the sentence where
+            you found it. Disable to send word-only cards.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={includeSentence}
+          onChange={(e) => handleChange(e.target.checked)}
+          data-testid="anki-include-sentence-toggle"
+          className="h-4 w-4 accent-primary"
+        />
+      </label>
+    </div>
+  );
+}
+
 /** Setup instructions for the Lector Sync addon — shared by both modes. */
 function AnkiAddonBody() {
   return (
@@ -143,6 +179,7 @@ export default function AnkiSettings() {
       >
         <h2 className="text-lg font-semibold text-foreground">Anki Integration</h2>
         <AnkiAddonBody />
+        <ReaderCardContextOption />
       </section>
     );
   }
@@ -197,7 +234,10 @@ export default function AnkiSettings() {
       </div>
 
       {transport === 'addon' ? (
-        <AnkiAddonBody />
+        <>
+          <AnkiAddonBody />
+          <ReaderCardContextOption />
+        </>
       ) : (
         <>
           {ankiError && (
@@ -315,6 +355,7 @@ export default function AnkiSettings() {
               </Button>
             </div>
           </div>
+          <ReaderCardContextOption />
         </>
       )}
     </section>

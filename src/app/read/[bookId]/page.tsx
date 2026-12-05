@@ -32,7 +32,7 @@ import {
   markVocabPushedToAnki,
 } from '@/lib/data-layer';
 import { phraseSelectionLimitPayload, showPlanLimitToast } from '@/lib/plan-limits';
-import { addWordCard, addClozeCard, buildSourceLinkHtml } from '@/lib/anki';
+import { addBasicCard, addWordCard, addClozeCard, buildSourceLinkHtml } from '@/lib/anki';
 import { queueForAnki } from '@/lib/anki-queue';
 import { useAnkiTransport } from '@/lib/anki-transport';
 import { translateWord, translatePhrase, streamWordGloss, enrichWord } from '@/lib/claude';
@@ -41,7 +41,8 @@ import {
   cacheAcceptedTranslation,
   type ExpandedDictionaryEntry,
 } from '@/lib/dictionary-client';
-import { speak } from '@/lib/tts';
+import { speak, stopSpeaking, toggleSpeak } from '@/lib/tts';
+import { SETTINGS_KEYS } from '@/app/settings/constants';
 import { isComposing } from '@/lib/keyboard';
 import {
   foldWord,
@@ -404,8 +405,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
       const requestId = ++translationRequestId.current;
 
-      const wordsToSpeak = word.split(/\s+/).slice(0, 15).join(' ');
-      speak(wordsToSpeak);
+      if (localStorage.getItem(SETTINGS_KEYS.TTS_AUTO_SPEAK) !== 'false') {
+        void speak(word);
+      }
 
       // Open popup immediately in loading state so keyboard shortcuts (K/X) are responsive
       setWordPanel({
@@ -542,8 +544,11 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   );
 
   const closeWordPanel = useCallback(() => {
+    stopSpeaking();
     setWordPanel((prev) => ({ ...prev, isOpen: false }));
   }, []);
+
+  useEffect(() => () => stopSpeaking(), []);
 
   // Nested lookup from inside the drawer (issue #106) — e.g. clicking "vrug"
   // in the gloss "plural of vrug". Re-targets the drawer like a reader word
@@ -999,6 +1004,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     // AnkiConnect; the Lector addon creates the note and its ack flips
     // pushedToAnki in the DB. The panel state flips optimistically so the
     // button reads "added" like the direct path.
+    const includeSentence = localStorage.getItem(SETTINGS_KEYS.ANKI_INCLUDE_SENTENCE) !== 'false';
+    const useBasicCard = includeSentence && Boolean(wordPanel.sentence);
+
     if (ankiTransport === 'addon') {
       // word override: the entry stores the folded key ("häuser"), but the
       // card must show the displayed casing ("Häuser") like the AnkiConnect
@@ -1006,8 +1014,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       const result = await queueForAnki([
         {
           id: entry.id,
-          cardType: 'word',
+          cardType: useBasicCard ? 'basic' : 'word',
           word: wordPanel.word,
+          ...(useBasicCard ? { sentence: wordPanel.sentence } : {}),
           translation,
           meaning: wordMeaning,
           ...(source
@@ -1025,13 +1034,22 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       return;
     }
 
-    const noteId = await addWordCard(
-      deckName,
-      wordPanel.word,
-      translation,
-      wordMeaning,
-      source ? buildSourceLinkHtml(source) : undefined,
-    );
+    const noteId = useBasicCard
+      ? await addBasicCard(
+          deckName,
+          wordPanel.sentence,
+          wordPanel.word,
+          translation,
+          wordMeaning,
+          lessonPack,
+        )
+      : await addWordCard(
+          deckName,
+          wordPanel.word,
+          translation,
+          wordMeaning,
+          source ? buildSourceLinkHtml(source) : undefined,
+        );
     await markVocabPushedToAnki(entry.id, noteId);
     setWordPanel((prev) => ({
       ...prev,
@@ -1039,7 +1057,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         ? { ...prev.existingEntry, pushedToAnki: true, ankiNoteId: noteId }
         : { ...entry, pushedToAnki: true, ankiNoteId: noteId },
     }));
-  }, [wordPanel, getAnkiDecks, ensureVocabEntry, ankiTransport]);
+  }, [wordPanel, getAnkiDecks, ensureVocabEntry, ankiTransport, lessonPack]);
 
   const addClozeToAnki = useCallback(
     async (blankWord: string) => {
@@ -1413,7 +1431,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
               : undefined
           }
           onClose={closeWordPanel}
-          onSpeak={(text) => speak(text.split(/\s+/).slice(0, 15).join(' '))}
+          onSpeak={(text) => {
+            void toggleSpeak(text);
+          }}
           onSetLevel={setWordLevel}
           onMarkKnown={markAsKnown}
           onIgnore={ignoreWord}
