@@ -225,7 +225,10 @@ export default function MarkdownReader({
   const progressWriter = useMemo(
     () =>
       createTrailingThrottle((scrollTop: number, percentage: number) => {
-        updateLessonProgress(lesson.id, { scrollPosition: scrollTop, percentComplete: percentage });
+        updateLessonProgress(lesson.id, {
+          scrollPosition: Math.max(0, Math.round(scrollTop)),
+          percentComplete: percentage,
+        });
       }, 1000),
     [lesson.id],
   );
