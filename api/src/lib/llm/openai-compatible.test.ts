@@ -30,6 +30,48 @@ describe('OpenAICompatibleProvider', () => {
       await provider.healthCheck();
     });
 
+    test('does not double-append /v1 when baseUrl already carries a versioned OpenAI path', async () => {
+      const seen: string[] = [];
+      globalThis.fetch = mock(async (url: string) => {
+        seen.push(url);
+        return new Response(
+          JSON.stringify(
+            url.endsWith('/models')
+              ? { data: [{ id: 'gemini-2.5-flash-lite' }] }
+              : { choices: [{ message: { content: 'ok' } }] },
+          ),
+          { status: 200 },
+        );
+      }) as unknown as typeof fetch;
+
+      const gemini = new OpenAICompatibleProvider({
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+        model: 'gemini-2.5-flash-lite',
+        apiKey: 'AIza-test',
+      });
+      await gemini.listModels();
+      await gemini.complete({ messages: [{ role: 'user', content: 'hi' }], maxTokens: 16 });
+
+      const openai = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+      });
+      await openai.healthCheck();
+
+      const groq = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.groq.com/openai',
+        model: 'llama-3.3-70b-versatile',
+      });
+      await groq.healthCheck();
+
+      expect(seen).toEqual([
+        'https://generativelanguage.googleapis.com/v1beta/openai/models',
+        'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+        'https://api.openai.com/v1/models',
+        'https://api.groq.com/openai/v1/models',
+      ]);
+    });
+
     test('omits Authorization header when no apiKey', async () => {
       const provider = new OpenAICompatibleProvider({ baseUrl: 'http://x:1234' });
       globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {

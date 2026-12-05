@@ -42,6 +42,7 @@ UNDO_STEP_BUDGET = 20
 LANGUAGE_NAMES = {
     "af": "Afrikaans",
     "de": "Deutsch",
+    "en": "English",
     "es": "Español",
     "fr": "Français",
     "nl": "Nederlands",

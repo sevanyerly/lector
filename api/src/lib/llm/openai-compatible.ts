@@ -158,19 +158,27 @@ export class OpenAICompatibleProvider implements LLMProvider {
    * retryDelaysMs, and return the last response. A network error or a
    * timeout is not retried.
    */
+  private endpoint(path: 'chat/completions' | 'models'): string {
+    if (/\/v\d+(?:[a-z0-9_-]*)?(?:\/openai)?$/i.test(this.baseUrl)) {
+      return `${this.baseUrl}/${path}`;
+    }
+    return `${this.baseUrl}/v1/${path}`;
+  }
+
   private async postCompletion(body: Record<string, unknown>): Promise<Response> {
+    const url = this.endpoint('chat/completions');
     const init: RequestInit = {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify(body),
     };
     for (const delay of this.retryDelaysMs) {
-      const response = await this.fetchWithTimeout(`${this.baseUrl}/v1/chat/completions`, init);
+      const response = await this.fetchWithTimeout(url, init);
       if (!retryableStatus(response.status)) return response;
       await response.body?.cancel().catch(() => {});
       await sleep(delay);
     }
-    return this.fetchWithTimeout(`${this.baseUrl}/v1/chat/completions`, init);
+    return this.fetchWithTimeout(url, init);
   }
 
   private async requestCompletion(options: CompletionOptions): Promise<string> {
@@ -323,7 +331,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
 
   async healthCheck(): Promise<{ ok: boolean; error?: string }> {
     try {
-      const response = await this.fetchWithTimeout(`${this.baseUrl}/v1/models`, {
+      const response = await this.fetchWithTimeout(this.endpoint('models'), {
         method: 'GET',
         headers: this.headers(),
       });
@@ -338,7 +346,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
 
   /** Model identifiers the endpoint reports (loaded or available). Empty list on a server that doesn't enumerate. */
   async listModels(): Promise<string[]> {
-    const response = await this.fetchWithTimeout(`${this.baseUrl}/v1/models`, {
+    const response = await this.fetchWithTimeout(this.endpoint('models'), {
       method: 'GET',
       headers: this.headers(),
     });
