@@ -2,7 +2,14 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronLeft, ChevronRight, Languages, SquarePen } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Languages,
+  SquarePen,
+} from 'lucide-react';
 import { getLessonReadings, updateLessonProgress } from '@/lib/data-layer';
 import { createTrailingThrottle } from './throttle';
 import { snapToWordBoundaries } from './utils';
@@ -38,6 +45,8 @@ export default function MarkdownReader({
   prevLesson,
   nextLesson,
   headerAction,
+  remainingNewWordCount = 0,
+  onMarkRemainingKnown,
 }: MarkdownReaderProps) {
   const router = useRouter();
   const activeLang = useActiveLanguage();
@@ -396,6 +405,22 @@ export default function MarkdownReader({
               </button>
             )}
             {headerAction}
+            {onMarkRemainingKnown && (
+              <button
+                onClick={onMarkRemainingKnown}
+                disabled={remainingNewWordCount === 0}
+                data-testid="mark-remaining-known-button"
+                title={
+                  remainingNewWordCount > 0
+                    ? `Mark remaining as known (${remainingNewWordCount})`
+                    : 'No remaining new words'
+                }
+                aria-label="Mark remaining as known"
+                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                <CheckCheck className="h-5 w-5" />
+              </button>
+            )}
             {canEdit && (
               <button
                 onClick={startEdit}
@@ -488,6 +513,22 @@ export default function MarkdownReader({
             onActivateWord={setActiveWord}
             onClearPhrase={clearPhraseHighlight}
           />
+        )}
+
+        {!isEditing && onMarkRemainingKnown && (
+          <div className="mx-auto flex max-w-[38em] justify-center px-4 pb-8 sm:px-8 print:hidden">
+            <Button
+              variant="outline"
+              onClick={onMarkRemainingKnown}
+              disabled={remainingNewWordCount === 0}
+              data-testid="mark-remaining-known-footer"
+            >
+              <CheckCheck className="h-4 w-4" />
+              {remainingNewWordCount > 0
+                ? `Mark remaining as known (${remainingNewWordCount})`
+                : 'All words known'}
+            </Button>
+          </div>
         )}
 
         {/* Prev/Next navigation at bottom */}

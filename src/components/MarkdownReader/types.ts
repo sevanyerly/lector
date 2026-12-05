@@ -26,4 +26,6 @@ export interface MarkdownReaderProps {
   nextLesson?: LessonSummary | null;
   /** Extra header button(s), e.g. the listen-along toggle on audio lessons (#185). */
   headerAction?: ReactNode;
+  remainingNewWordCount?: number;
+  onMarkRemainingKnown?: () => void;
 }

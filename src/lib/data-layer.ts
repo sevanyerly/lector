@@ -771,11 +771,12 @@ export async function getAllKnownWords(): Promise<KnownWord[]> {
 
 export async function bulkUpdateWordStates(
   updates: Array<{ word: string; state: WordState }>,
+  language: string = getActiveLanguage(),
 ): Promise<void> {
   const res = await apiFetch('/api/known-words', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ updates, language: getActiveLanguage() }),
+    body: JSON.stringify({ updates, language }),
   });
   await requireOk(res, 'Could not update known words');
   invalidateFluencyStats();

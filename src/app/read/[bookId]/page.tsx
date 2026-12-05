@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState, useCallback, use, useRef } from 'react';
+import { useEffect, useMemo, useState, useCallback, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageTurn } from '@/components/Loaders';
 import MarkdownReader from '@/components/MarkdownReader';
 import OnboardingCoach from '@/components/OnboardingCoach';
 import TranslationDrawer, { TranslationDrawerSlot } from '@/components/TranslationDrawer';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import ListenAlong from '@/components/ListenAlong';
 import {
   type Lesson,
@@ -22,6 +23,7 @@ import {
   lessonAudioUrl,
   retryTranscription,
   getKnownWordsMap,
+  bulkUpdateWordStates,
   saveVocab,
   getVocabByText,
   updateVocabState,
@@ -41,13 +43,20 @@ import {
 } from '@/lib/dictionary-client';
 import { speak } from '@/lib/tts';
 import { isComposing } from '@/lib/keyboard';
-import { foldWord, getLanguageConfig, isValidLanguageCode } from '@/lib/languages';
+import {
+  foldWord,
+  getLanguageConfig,
+  isValidLanguageCode,
+  makeWordSegmentation,
+} from '@/lib/languages';
 import { toast } from 'sonner';
 import { Headphones, LoaderCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { WordPanelState } from '../types';
 import { useActiveLanguage } from '@/utils/hooks';
 import { patchWordState } from '@/components/MarkdownReader/optimistic-word-state';
+import { collectRemainingNewWords } from '@/components/MarkdownReader/remaining-words';
+import { parseSegmentWords } from '@/components/MarkdownReader/utils';
 import type { WordSource } from '@/components/MarkdownReader/types';
 import {
   encounteredOnboardingTerms,
@@ -81,6 +90,59 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   const [listenMode, setListenMode] = useState(false);
   const [readerWordStates, setReaderWordStates] = useState<Map<string, WordState>>(new Map());
   const readerWordStatesRef = useRef(readerWordStates);
+  const [markRemainingOpen, setMarkRemainingOpen] = useState(false);
+  const [markingRemaining, setMarkingRemaining] = useState(false);
+
+  const lessonSegmentation = useMemo(
+    () => makeWordSegmentation(parseSegmentWords(lesson?.segmentWords)),
+    [lesson?.segmentWords],
+  );
+  const remainingNewWords = useMemo(
+    () =>
+      lesson
+        ? collectRemainingNewWords(
+            lesson.textContent,
+            lessonPack,
+            readerWordStates,
+            lessonSegmentation,
+          )
+        : [],
+    [lesson, lessonPack, readerWordStates, lessonSegmentation],
+  );
+
+  const handleConfirmMarkRemaining = useCallback(async () => {
+    const words = remainingNewWords;
+    if (words.length === 0) {
+      setMarkRemainingOpen(false);
+      return;
+    }
+
+    const previousMap = readerWordStatesRef.current;
+    const optimisticMap = new Map(previousMap);
+    for (const word of words) optimisticMap.set(word, 'known');
+    readerWordStatesRef.current = optimisticMap;
+    setReaderWordStates(optimisticMap);
+    setMarkingRemaining(true);
+
+    try {
+      await bulkUpdateWordStates(
+        words.map((word) => ({ word, state: 'known' as const })),
+        lessonPack.code,
+      );
+      await incrementDailyStat('wordsMarkedKnown', words.length);
+      setMarkRemainingOpen(false);
+      toast.success(`Marked ${words.length} ${words.length === 1 ? 'word' : 'words'} as known`);
+    } catch (err) {
+      readerWordStatesRef.current = previousMap;
+      setReaderWordStates(previousMap);
+      setMarkRemainingOpen(false);
+      if (!(err instanceof Error && err.message === 'plan_limit')) {
+        toast.error('Could not mark remaining words as known — check your connection.');
+      }
+    } finally {
+      setMarkingRemaining(false);
+    }
+  }, [remainingNewWords, lessonPack.code]);
   const readerWordStateLoadRef = useRef<{
     key: string;
     promise: Promise<Map<string, WordState>>;
@@ -1287,6 +1349,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             wordPanelOpen={wordPanel.isOpen}
             onWordClick={handleWordClick}
             onExit={() => setListenMode(false)}
+            remainingNewWordCount={remainingNewWords.length}
+            onMarkRemainingKnown={() => setMarkRemainingOpen(true)}
           />
         ) : (
           <MarkdownReader
@@ -1299,6 +1363,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             knownWordsMap={readerWordStates}
             prevLesson={prevLesson}
             nextLesson={nextLesson}
+            remainingNewWordCount={remainingNewWords.length}
+            onMarkRemainingKnown={() => setMarkRemainingOpen(true)}
             headerAction={
               segments.length > 0 ? (
                 <button
@@ -1359,6 +1425,33 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           onAddCloze={wordPanel.word.includes(' ') ? addClozeToAnki : undefined}
         />
       </TranslationDrawerSlot>
+      <Dialog open={markRemainingOpen} onOpenChange={setMarkRemainingOpen}>
+        <DialogContent className="max-w-md p-6" data-testid="mark-remaining-dialog">
+          <DialogTitle>Mark remaining words as known?</DialogTitle>
+          <DialogDescription className="mt-2">
+            This will mark {remainingNewWords.length} remaining new{' '}
+            {remainingNewWords.length === 1 ? 'word' : 'words'} in this lesson as known. Words you
+            are learning or ignored will not change.
+          </DialogDescription>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setMarkRemainingOpen(false)}
+              disabled={markingRemaining}
+              data-testid="mark-remaining-cancel"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void handleConfirmMarkRemaining()}
+              disabled={markingRemaining || remainingNewWords.length === 0}
+              data-testid="mark-remaining-confirm"
+            >
+              {markingRemaining ? 'Saving…' : 'Mark as known'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {onboardingActive && (
         <OnboardingCoach
           stage={onboardingCoachStage}

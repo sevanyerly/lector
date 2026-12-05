@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpenText,
+  CheckCheck,
   FastForward,
   Pause,
   Play,
@@ -45,6 +46,8 @@ export interface ListenAlongProps {
   onWordClick: (word: string, sentence: string) => void;
   /** Back to reading mode. */
   onExit: () => void;
+  remainingNewWordCount?: number;
+  onMarkRemainingKnown?: () => void;
 }
 
 type PlayerMode = 'continuous' | 'shadow';
@@ -62,6 +65,8 @@ export default function ListenAlong({
   wordPanelOpen = false,
   onWordClick,
   onExit,
+  remainingNewWordCount = 0,
+  onMarkRemainingKnown,
 }: ListenAlongProps) {
   const activeLang = useActiveLanguage();
   // Tokenize by the LESSON's language, same rule as MarkdownReader.
@@ -225,14 +230,32 @@ export default function ListenAlong({
         <h1 className="mx-2 flex-1 truncate text-center text-sm font-medium text-foreground sm:text-lg">
           {lesson.title}
         </h1>
-        <button
-          onClick={onExit}
-          title="Read as text"
-          aria-label="Read as text"
-          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
-        >
-          <BookOpenText className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          {onMarkRemainingKnown && (
+            <button
+              onClick={onMarkRemainingKnown}
+              disabled={remainingNewWordCount === 0}
+              data-testid="mark-remaining-known-button"
+              title={
+                remainingNewWordCount > 0
+                  ? `Mark remaining as known (${remainingNewWordCount})`
+                  : 'No remaining new words'
+              }
+              aria-label="Mark remaining as known"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              <CheckCheck className="h-5 w-5" />
+            </button>
+          )}
+          <button
+            onClick={onExit}
+            title="Read as text"
+            aria-label="Read as text"
+            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
+          >
+            <BookOpenText className="h-5 w-5" />
+          </button>
+        </div>
       </header>
 
       {/* Segments */}
