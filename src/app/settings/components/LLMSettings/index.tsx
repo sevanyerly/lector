@@ -132,6 +132,7 @@ export default function LLMSettings() {
 
   const persistOpenaiUrl = async (url: string) => {
     setOpenaiUrl(url);
+    await setSetting('llmProvider', 'openai');
     await setSetting('openaiUrl', url);
     await resetOpenaiModelSelection();
     await apiFetch('/api/llm-status/reset', { method: 'POST' });
@@ -157,6 +158,7 @@ export default function LLMSettings() {
 
   const saveOpenaiModel = async (model: string) => {
     setOpenaiModel(model);
+    await setSetting('llmProvider', 'openai');
     await setSetting('openaiModel', model);
     await apiFetch('/api/llm-status/reset', { method: 'POST' });
     await primeLlmStatus();
@@ -164,6 +166,7 @@ export default function LLMSettings() {
 
   const saveOpenaiApiKey = async (key: string) => {
     if (!key.trim()) return;
+    await setSetting('llmProvider', 'openai');
     await setSetting('openaiApiKey', key);
     setHasOpenaiApiKey(true);
     setNewOpenaiApiKey('');
@@ -306,21 +309,19 @@ export default function LLMSettings() {
         </div>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
-        Choose how translations are powered. Anthropic uses cloud AI for the highest quality.
-        Local &amp; self-hosted covers any OpenAI-compatible server — Ollama, LM Studio, Apfel, vLLM,
-        and friends — with one endpoint, an optional API key, and a model name.
+        Choose how translations are powered. Anthropic uses cloud AI for the highest quality. Local
+        &amp; self-hosted covers any OpenAI-compatible server — Ollama, LM Studio, Apfel, vLLM, and
+        friends — with one endpoint, an optional API key, and a model name.
       </p>
 
       {/* Provider selector */}
       <div className="mb-4">
-        <label className="mb-2 block text-sm font-medium text-foreground">
-          Provider
-        </label>
+        <label className="mb-2 block text-sm font-medium text-foreground">Provider</label>
         <select
           value={llmProvider}
           onChange={(e) => runSettingMutation(saveLLMProvider(e.target.value as LLMProvider))}
           data-testid="llm-provider"
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none "
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
         >
           <option value="anthropic">Anthropic (cloud)</option>
           <option value="openai">Local / self-hosted (OpenAI-compatible)</option>
@@ -369,9 +370,7 @@ export default function LLMSettings() {
 
           {/* API Key */}
           <div>
-            <label className="mb-2 block text-sm font-medium text-foreground">
-              API Key
-            </label>
+            <label className="mb-2 block text-sm font-medium text-foreground">API Key</label>
             <p className="mb-2 text-xs text-muted-foreground">
               Get your API key from{' '}
               <a
@@ -387,7 +386,7 @@ export default function LLMSettings() {
               <div className="flex items-center gap-2">
                 <span
                   data-testid="anthropic-api-key-status"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[var(--primary-soft)] px-3 py-2 text-sm font-medium text-primary "
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[var(--primary-soft)] px-3 py-2 text-sm font-medium text-primary"
                 >
                   <span className="inline-block h-2 w-2 rounded-full bg-primary" />
                   Configured
@@ -415,7 +414,7 @@ export default function LLMSettings() {
                   onChange={(e) => setNewApiKey(e.target.value)}
                   placeholder="sk-ant-api..."
                   data-testid="anthropic-api-key"
-                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none  "
+                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
                 />
                 <button
                   onClick={() => runSettingMutation(saveAnthropicApiKey(newApiKey))}
@@ -454,12 +453,12 @@ export default function LLMSettings() {
             </label>
             <p className="mb-2 text-xs text-muted-foreground">
               Uses your Claude Pro or Team subscription credits. Run{' '}
-              <code className="rounded bg-muted px-1">claude setup-token</code>{' '}
-              to obtain a token. Note: slower initial startup than API keys.
+              <code className="rounded bg-muted px-1">claude setup-token</code> to obtain a token.
+              Note: slower initial startup than API keys.
             </p>
             {hasOauthToken && !editingOauthToken ? (
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--primary-soft)] px-3 py-2 text-sm font-medium text-primary ">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--primary-soft)] px-3 py-2 text-sm font-medium text-primary">
                   <span className="inline-block h-2 w-2 rounded-full bg-primary" />
                   Configured
                 </span>
@@ -483,7 +482,7 @@ export default function LLMSettings() {
                   value={newOauthToken}
                   onChange={(e) => setNewOauthToken(e.target.value)}
                   placeholder="sk-ant-oat01-..."
-                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none  "
+                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
                 />
                 <button
                   onClick={() => runSettingMutation(saveClaudeOauthToken(newOauthToken))}
@@ -513,14 +512,12 @@ export default function LLMSettings() {
       {llmProvider === 'openai' && (
         <div className="mb-4 space-y-4" data-testid="openai-settings">
           <div>
-            <label className="mb-2 block text-sm font-medium text-foreground">
-              Preset
-            </label>
+            <label className="mb-2 block text-sm font-medium text-foreground">Preset</label>
             <select
               value={openaiPreset}
               onChange={(e) => runSettingMutation(saveOpenaiPreset(e.target.value as OpenAIPreset))}
               data-testid="openai-preset"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none "
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
             >
               <option value="custom">Custom / other OpenAI-compatible server</option>
               <option value="ollama">Ollama (localhost:11434)</option>
@@ -532,20 +529,19 @@ export default function LLMSettings() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-foreground">
-              Endpoint
-            </label>
+            <label className="mb-2 block text-sm font-medium text-foreground">Endpoint</label>
             <input
               type="text"
               value={openaiUrl}
               onChange={(e) => runSettingMutation(saveOpenaiUrl(e.target.value))}
               placeholder="http://localhost:11434"
               data-testid="openai-endpoint"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none  "
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              Base URL of your server — the app appends <code className="rounded bg-muted px-1">/v1</code>.
-              It&apos;s called server-side, so localhost works even when lector is hosted elsewhere.
+              Base URL of your server — the app appends{' '}
+              <code className="rounded bg-muted px-1">/v1</code>. It&apos;s called server-side, so
+              localhost works even when lector is hosted elsewhere.
             </p>
           </div>
 
@@ -556,7 +552,7 @@ export default function LLMSettings() {
             {hasOpenaiApiKey && !editingOpenaiApiKey ? (
               <div className="flex items-center gap-2">
                 <span
-                  className="inline-flex items-center rounded-md bg-[var(--primary-soft)] px-2 py-1 text-xs font-medium text-primary "
+                  className="inline-flex items-center rounded-md bg-[var(--primary-soft)] px-2 py-1 text-xs font-medium text-primary"
                   data-testid="openai-api-key-status"
                 >
                   Configured
@@ -586,7 +582,7 @@ export default function LLMSettings() {
                   onChange={(e) => setNewOpenaiApiKey(e.target.value)}
                   placeholder="leave empty for local servers without auth"
                   data-testid="openai-api-key"
-                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none  "
+                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
                 />
                 <button
                   type="button"
@@ -618,18 +614,18 @@ export default function LLMSettings() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-foreground">
-              Model
-            </label>
+            <label className="mb-2 block text-sm font-medium text-foreground">Model</label>
             <div className="flex gap-2">
               <input
                 type="text"
                 list="openai-model-options"
                 value={openaiModel}
                 onChange={(e) => runSettingMutation(saveOpenaiModel(e.target.value))}
-                placeholder={openaiFetchingModels ? 'Fetching models…' : 'Type a model name, or fetch the list'}
+                placeholder={
+                  openaiFetchingModels ? 'Fetching models…' : 'Type a model name, or fetch the list'
+                }
                 data-testid="openai-model"
-                className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none "
+                className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
               />
               <datalist id="openai-model-options">
                 {openaiModels.map((m) => (
@@ -647,10 +643,7 @@ export default function LLMSettings() {
               </button>
             </div>
             {openaiFetchError && (
-              <p
-                className="mt-1 text-xs text-destructive"
-                data-testid="openai-fetch-error"
-              >
+              <p className="mt-1 text-xs text-destructive" data-testid="openai-fetch-error">
                 {openaiFetchError}
               </p>
             )}
