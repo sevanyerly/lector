@@ -10,6 +10,7 @@ import {
 } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
+import { ExternalLink } from 'lucide-react';
 import type { LanguageConfig, WordSegmentation } from '@/lib/languages';
 import { foldWord, lookupByVocabKeys, splitSentences, vocabKeys } from '@/lib/languages';
 import type { WordState } from '@/types';
@@ -283,14 +284,23 @@ function ReaderArticle({
           strong: ({ children }) => <strong className="font-bold">{children}</strong>,
           em: ({ children }) => <em className="italic">{children}</em>,
           a: ({ href, children }) => (
-            <a
-              href={href ?? undefined}
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline underline-offset-2"
-            >
+            <span className="underline decoration-primary/50 underline-offset-2">
               {children}
-            </a>
+              {href && (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-leaf=""
+                  aria-label="Open external link"
+                  title={href}
+                  onClick={(event) => event.stopPropagation()}
+                  className="ml-0.5 inline-flex align-baseline text-primary/70 transition-colors hover:text-primary"
+                >
+                  <ExternalLink className="h-[0.75em] w-[0.75em]" aria-hidden="true" />
+                </a>
+              )}
+            </span>
           ),
           img: ({ src, alt }) =>
             typeof src === 'string' && src ? (
