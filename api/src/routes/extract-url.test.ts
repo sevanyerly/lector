@@ -240,4 +240,51 @@ describe('extract URL fetch and readability boundaries', () => {
     expect(body.content).toContain('Readable sentence.');
     expect(body.wordCount).toBeGreaterThan(40);
   });
+
+  test('hydrates lazy-loaded images, falls back to og:image for SVG placeholders, and resolves relative URLs', async () => {
+    const svgPlaceholder = 'data:image/svg+xml;base64,PHN2Zy8+';
+    const app = appWithFetch(
+      async () =>
+        new Response(
+          `<!doctype html>
+          <html>
+            <head>
+              <title>Swiss News</title>
+              <meta property="og:image" content="https://image.example.ch/hero.jpg" />
+            </head>
+            <body>
+              <article>
+                <h1>Swiss News</h1>
+                <figure>
+                  <img src="${svgPlaceholder}" alt="Hero photo" />
+                  <figcaption>Hero caption</figcaption>
+                </figure>
+                <p>${'Readable Swiss German news paragraph. '.repeat(25)}</p>
+                <figure>
+                  <img src="${svgPlaceholder}" data-src="/media/chart.png" alt="Lazy chart" />
+                </figure>
+                <img src="${svgPlaceholder}" alt="Unresolved placeholder" />
+                <img src="https://cdn.example.ch/icon.png" width="40" height="40" alt="Tiny icon" />
+                <a href="/authors/ada">\n<img src="//cdn.example.ch/ada.jpg" alt="Ada" />\n</a>
+                <a href="/story/related">\n<img src="//cdn.example.ch/photo.jpg" alt="Related" />\n</a>
+              </article>
+            </body>
+          </html>`,
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+        ),
+    );
+
+    const response = await extract(app, 'https://www.example.ch/story/test');
+    const body = (await response.json()) as { content: string };
+
+    expect(response.status).toBe(200);
+    expect(body.content).toContain('![Hero photo](https://image.example.ch/hero.jpg)');
+    expect(body.content).toContain('![Lazy chart](https://www.example.ch/media/chart.png)');
+    expect(body.content).toContain(
+      '[![Related](https://cdn.example.ch/photo.jpg)](https://www.example.ch/story/related)',
+    );
+    expect(body.content).not.toContain('ada.jpg');
+    expect(body.content).not.toContain('icon.png');
+    expect(body.content).not.toContain('data:image/svg+xml');
+  });
 });

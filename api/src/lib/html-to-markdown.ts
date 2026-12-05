@@ -15,6 +15,7 @@ export function htmlToMarkdown(html: string): string {
 
   markdown = markdown.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
   markdown = markdown.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
+  markdown = markdown.replace(/<svg[^>]*>[\s\S]*?<\/svg>/gi, '');
 
   markdown = markdown.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n# $1\n');
   markdown = markdown.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '\n## $1\n');
@@ -25,9 +26,22 @@ export function htmlToMarkdown(html: string): string {
 
   markdown = markdown.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '\n$1\n');
   markdown = markdown.replace(/<br\s*\/?>/gi, '\n');
-  markdown = markdown.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**');
-  markdown = markdown.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*');
-  markdown = markdown.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)');
+  markdown = markdown.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, (_, _tag, inner) => {
+    const trimmed = String(inner).trim();
+    return trimmed ? `**${trimmed}**` : '';
+  });
+  markdown = markdown.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, (_, _tag, inner) => {
+    const trimmed = String(inner).trim();
+    return trimmed ? `*${trimmed}*` : '';
+  });
+  markdown = markdown.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, '![$2]($1)');
+  markdown = markdown.replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*\/?>/gi, '![$1]($2)');
+  markdown = markdown.replace(/<img[^>]*src="([^"]*)"[^>]*\/?>/gi, '![]($1)');
+
+  markdown = markdown.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+    const compact = String(label).replace(/\s+/g, ' ').trim();
+    return compact ? `[${compact}](${href})` : '';
+  });
 
   markdown = markdown.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, content) => {
     const lines = content.trim().split('\n');
@@ -42,9 +56,9 @@ export function htmlToMarkdown(html: string): string {
     let counter = 0;
     return (
       '\n' +
-      content.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, () => {
+      content.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_match: string, item: string) => {
         counter++;
-        return `${counter}. ` + '$1\n';
+        return `${counter}. ${item}\n`;
       }) +
       '\n'
     );
@@ -59,15 +73,22 @@ export function htmlToMarkdown(html: string): string {
   markdown = markdown.replace(/<hr\s*\/?>/gi, '\n---\n');
 
   markdown = markdown.replace(/<figure[^>]*>([\s\S]*?)<\/figure>/gi, '\n$1\n');
-  markdown = markdown.replace(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/gi, '*$1*\n');
+  markdown = markdown.replace(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/gi, (_, inner) => {
+    const trimmed = String(inner)
+      .replace(/<[^>]+>/g, '')
+      .trim();
+    return trimmed ? `*${trimmed}*\n` : '';
+  });
 
-  markdown = markdown.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, '![$2]($1)');
-  markdown = markdown.replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*\/?>/gi, '![$1]($2)');
-  markdown = markdown.replace(/<img[^>]*src="([^"]*)"[^>]*\/?>/gi, '![]($1)');
+  markdown = markdown.replace(/<\/(?:td|th)>/gi, ' | ');
+  markdown = markdown.replace(/<\/(?:tr|div|section|article|header|footer|aside|dt|dd)>/gi, '\n');
 
   markdown = markdown.replace(/<[^>]+>/g, '');
   markdown = decodeHtmlEntities(markdown);
 
+  markdown = markdown.replace(/[ \t]+\n/g, '\n');
+  markdown = markdown.replace(/\n[ \t]+/g, '\n');
+  markdown = markdown.replace(/ \| \n/g, '\n');
   markdown = markdown.replace(/\n{3,}/g, '\n\n');
   markdown = markdown.replace(/^\s+|\s+$/g, '');
   markdown = markdown.replace(/[ \t]+/g, ' ');

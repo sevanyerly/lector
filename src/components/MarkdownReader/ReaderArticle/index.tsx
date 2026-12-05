@@ -292,6 +292,17 @@ function ReaderArticle({
               {children}
             </a>
           ),
+          img: ({ src, alt }) =>
+            typeof src === 'string' && src ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={src}
+                alt={alt ?? ''}
+                loading="lazy"
+                data-leaf=""
+                className="my-4 h-auto max-h-[32rem] max-w-full rounded-lg"
+              />
+            ) : null,
           hr: () => <hr className="my-8 border-border" />,
         }}
       >

@@ -3,6 +3,7 @@ import { isIP } from 'net';
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 import { htmlToMarkdown, countWords } from '../lib/html-to-markdown';
+import { prepareDocumentMedia } from '../lib/extract-media';
 import { safeFetch, readBodyCapped, SsrfError } from '../lib/safe-fetch';
 import { config, type TrustedProxy } from '../lib/config';
 import { getCurrentUserId } from '../lib/user';
@@ -73,6 +74,7 @@ export function makeExtractUrlRoutes({
       }
 
       let html: string;
+      let finalUrl = url;
       try {
         // safeFetch enforces http(s) + blocks internal/metadata addresses (SSRF)
         // and re-validates every redirect hop. The 15s deadline bounds the whole
@@ -94,6 +96,8 @@ export function makeExtractUrlRoutes({
             400,
           );
         }
+
+        if (response.url) finalUrl = response.url;
 
         const bytes = await readPageBody(response, MAX_RESPONSE_BYTES);
         // Decode using the declared charset, falling back to UTF-8 for an absent
@@ -138,6 +142,7 @@ export function makeExtractUrlRoutes({
       })();
 
       const { document } = parseHTML(html);
+      prepareDocumentMedia(document, finalUrl);
       const reader = new Readability(document as unknown as Document);
       const article = reader.parse();
 
